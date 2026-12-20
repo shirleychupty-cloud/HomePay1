@@ -1,0 +1,1587 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HomePay - ระบบจดบันทึกและติดตามบิลรายเดือน</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt & Noto Sans Thai -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'Noto Sans Thai', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Prompt', 'Noto Sans Thai', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .toast-enter {
+            animation: slideInRight 0.3s ease-out forwards;
+        }
+        @keyframes slideInRight {
+            from { opacity: 0; transform: translateX(100%); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-indigo-100 selection:text-indigo-700">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 bg-white/80 backdrop-blur-sm z-[90] flex flex-col items-center justify-center transition-opacity duration-300">
+        <div class="w-12 h-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-4"></div>
+        <p class="text-slate-600 font-medium">กำลังโหลดข้อมูล HomePay...</p>
+    </div>
+
+    <!-- Login View -->
+    <div id="login-view" class="hidden min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-50 via-white to-sky-50 p-4">
+        <div class="w-full max-w-md bg-white rounded-3xl shadow-xl shadow-indigo-100/50 border border-slate-100 p-8 sm:p-10 fade-in">
+            <div class="flex flex-col items-center text-center mb-8">
+                <div class="w-16 h-16 bg-gradient-to-tr from-indigo-600 to-sky-500 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-indigo-200 mb-4">
+                    <i data-lucide="home" class="w-8 h-8"></i>
+                </div>
+                <h1 class="text-3xl font-bold text-slate-900 tracking-tight">HomePay</h1>
+                <p class="text-slate-500 mt-2 text-sm sm:text-base">ระบบจดบันทึกและติดตามบิลรายเดือน<br>ค่าน้ำ ค่าไฟ ค่าเน็ต ค่าโทรศัพท์ ครบจบในที่เดียว</p>
+            </div>
+
+            <div class="space-y-4">
+                <div class="bg-slate-50 rounded-2xl p-4 border border-slate-100 space-y-2.5 text-sm text-slate-600">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                        </div>
+                        <span>สรุปยอดรายเดือนและแจ้งเตือนบิลที่ยังไม่จ่าย</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-full bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+                            <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                        </div>
+                        <span>กราฟเปรียบเทียบค่าใช้จ่ายย้อนหลังหลายเดือน</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                            <i data-lucide="cloud" class="w-4 h-4"></i>
+                        </div>
+                        <span>บันทึกข้อมูลปลอดภัยบนระบบคลาวด์อัตโนมัติ</span>
+                    </div>
+                </div>
+
+                <!-- Optional Email/Password Form (Simulated/Firebase) -->
+                <form id="auth-form" class="space-y-3 pt-2">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-500 mb-1">ชื่อผู้ใช้ / อีเมล (ไม่บังคับ)</label>
+                        <input type="text" id="login-name-input" placeholder="เช่น คุณแม่ / บ้านใหม่" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-sm">
+                    </div>
+                    <button type="submit" id="btn-login-submit" class="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-lg shadow-indigo-200 transition-all flex items-center justify-center gap-2">
+                        <i data-lucide="log-in" class="w-5 h-5"></i>
+                        เข้าสู่ระบบและเริ่มใช้งาน
+                    </button>
+                </form>
+                <p class="text-center text-xs text-slate-400 pt-2">
+                    เข้าสู่ระบบอย่างปลอดภัยด้วย Firebase Authentication
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App Container -->
+    <div id="app-view" class="hidden min-h-screen flex flex-col lg:flex-row">
+        
+        <!-- Mobile Header -->
+        <header class="lg:hidden bg-white border-b border-slate-200 sticky top-0 z-30 px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <button id="mobile-menu-btn" class="p-2 -ml-2 text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">
+                    <i data-lucide="menu" class="w-6 h-6"></i>
+                </button>
+                <div class="w-8 h-8 bg-gradient-to-tr from-indigo-600 to-sky-500 rounded-lg flex items-center justify-center text-white">
+                    <i data-lucide="home" class="w-4 h-4"></i>
+                </div>
+                <span class="font-bold text-lg text-slate-900">HomePay</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span id="mobile-month-label" class="text-xs font-medium bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full"></span>
+            </div>
+        </header>
+
+        <!-- Sidebar Backdrop (Mobile) -->
+        <div id="sidebar-backdrop" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 lg:hidden transition-opacity"></div>
+
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out shrink-0">
+            <!-- Logo -->
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-3 cursor-pointer" onclick="selectView('dashboard')">
+                    <div class="w-10 h-10 bg-gradient-to-tr from-indigo-600 to-sky-500 rounded-xl flex items-center justify-center text-white shadow-md shadow-indigo-100">
+                        <i data-lucide="home" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-xl text-slate-900 leading-none">HomePay</h1>
+                        <p class="text-[11px] text-slate-500 mt-1">จัดการบิลรายเดือน</p>
+                    </div>
+                </div>
+                <button id="close-sidebar-btn" class="lg:hidden p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Navigation Links -->
+            <nav class="flex-1 overflow-y-auto p-3 space-y-1">
+                <!-- Dashboard -->
+                <button id="nav-dashboard" onclick="selectView('dashboard')" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors bg-indigo-50 text-indigo-700">
+                    <div class="flex items-center gap-3">
+                        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                        <span>ภาพรวม (Dashboard)</span>
+                    </div>
+                </button>
+
+                <div class="pt-4 pb-1 px-3">
+                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">หมวดหมู่บิลรายเดือน</p>
+                </div>
+
+                <!-- Dynamic Category Accordions -->
+                <div id="sidebar-categories" class="space-y-1">
+                    <!-- Rendered by JS -->
+                </div>
+            </nav>
+
+            <!-- User Footer -->
+            <div class="p-4 border-t border-slate-100 bg-slate-50/70">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-semibold text-sm shrink-0" id="user-avatar">
+                            H
+                        </div>
+                        <div class="min-w-0">
+                            <p id="user-display-name" class="text-sm font-medium text-slate-800 truncate">ผู้ใช้งาน HomePay</p>
+                            <p class="text-[10px] text-emerald-600 flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                บันทึกอัตโนมัติ
+                            </p>
+                        </div>
+                    </div>
+                    <button onclick="handleLogout()" title="ออกจากระบบ" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 min-w-0 flex flex-col">
+            <!-- Top Toolbar -->
+            <div class="bg-white border-b border-slate-200 px-4 sm:px-8 py-4">
+                <div class="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <!-- Title & Breadcrumb -->
+                    <div>
+                        <h2 id="page-title" class="text-xl sm:text-2xl font-bold text-slate-900">ภาพรวมประจำเดือน</h2>
+                        <p id="page-subtitle" class="text-sm text-slate-500 mt-0.5">สรุปยอดค่าน้ำ ค่าไฟ ค่าเน็ต และค่าโทรศัพท์</p>
+                    </div>
+
+                    <!-- Month/Year Selector & Actions -->
+                    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                        <div class="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200/60">
+                            <button onclick="changeMonth(-1)" class="p-1.5 text-slate-600 hover:bg-white hover:text-indigo-600 rounded-lg transition-all shadow-xs" title="เดือนก่อนหน้า">
+                                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                            </button>
+                            <span id="current-month-display" class="px-3 sm:px-4 text-sm font-semibold text-slate-800 min-w-[140px] text-center">
+                                ธันวาคม 2569
+                            </span>
+                            <button onclick="changeMonth(1)" class="p-1.5 text-slate-600 hover:bg-white hover:text-indigo-600 rounded-lg transition-all shadow-xs" title="เดือนถัดไป">
+                                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+
+                        <button onclick="copyFromPrevMonth()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium transition-colors shadow-xs" title="คัดลอกรายการและหมายเหตุจากเดือนก่อนหน้า">
+                            <i data-lucide="copy" class="w-4 h-4 text-indigo-500"></i>
+                            <span class="hidden sm:inline">คัดลอกเดือนก่อน</span>
+                        </button>
+
+                        <button onclick="exportToCSV()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-medium transition-colors shadow-xs">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">Export CSV</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dynamic Page Body -->
+            <div class="flex-1 p-4 sm:p-8 max-w-6xl w-full mx-auto space-y-6">
+                
+                <!-- VIEW: DASHBOARD -->
+                <div id="view-dashboard" class="space-y-6 fade-in">
+                    <!-- Summary Cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <!-- Total -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-sm font-medium text-slate-500">ยอดรวมทั้งหมด</span>
+                                <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                                    <i data-lucide="wallet" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <p id="stat-total" class="text-2xl font-bold text-slate-900">฿0.00</p>
+                            <p id="stat-total-count" class="text-xs text-slate-400 mt-1">ทั้งหมด 14 รายการ</p>
+                        </div>
+
+                        <!-- Paid -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-sm font-medium text-slate-500">จ่ายแล้ว</span>
+                                <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <p id="stat-paid" class="text-2xl font-bold text-emerald-600">฿0.00</p>
+                            <p id="stat-paid-count" class="text-xs text-slate-400 mt-1">0 รายการ</p>
+                        </div>
+
+                        <!-- Unpaid Amount -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-sm font-medium text-slate-500">คงเหลือต้องจ่าย</span>
+                                <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                                    <i data-lucide="clock" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <p id="stat-unpaid" class="text-2xl font-bold text-amber-600">฿0.00</p>
+                            <p id="stat-unpaid-sub" class="text-xs text-slate-400 mt-1">รอการชำระ</p>
+                        </div>
+
+                        <!-- Unpaid Count -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-sm font-medium text-slate-500">บิลที่เหลือต้องจ่าย</span>
+                                <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                                    <i data-lucide="alert-circle" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <p id="stat-pending-count" class="text-2xl font-bold text-rose-600">0 <span class="text-base font-medium text-slate-500">รายการ</span></p>
+                            <div class="w-full bg-slate-100 rounded-full h-1.5 mt-2 overflow-hidden">
+                                <div id="progress-bar" class="bg-emerald-500 h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Category Summary Row -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" id="dashboard-category-cards">
+                        <!-- Rendered by JS -->
+                    </div>
+
+                    <!-- Main Grid: Pending Checklist & Multi-month Chart -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        <!-- Pending Checklist -->
+                        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex flex-col">
+                            <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                                        <i data-lucide="list-checks" class="w-4 h-4"></i>
+                                    </div>
+                                    <h3 class="font-semibold text-slate-900">รายการที่เหลือต้องจ่ายในเดือนนี้</h3>
+                                </div>
+                                <span id="pending-badge-header" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700">0</span>
+                            </div>
+                            <div id="pending-checklist" class="p-4 space-y-2.5 flex-1 max-h-[380px] overflow-y-auto">
+                                <!-- Rendered by JS -->
+                            </div>
+                        </div>
+
+                        <!-- Multi-month Comparison Chart -->
+                        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 flex flex-col">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <h3 class="font-semibold text-slate-900">เปรียบเทียบยอดรายเดือน (6 เดือนล่าสุด)</h3>
+                                    <p class="text-xs text-slate-500">แยกตามหมวดหมู่ ค่าน้ำ ค่าไฟ ค่าเน็ต ค่าโทรศัพท์</p>
+                                </div>
+                            </div>
+                            <div class="relative flex-1 min-h-[280px] w-full">
+                                <canvas id="monthlyChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Multi-month Summary Table -->
+                    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                        <div class="p-5 border-b border-slate-100">
+                            <h3 class="font-semibold text-slate-900">ตารางสรุปยอดเปรียบเทียบรายเดือน</h3>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="bg-slate-50 text-slate-600 font-medium border-b border-slate-200/80">
+                                    <tr>
+                                        <th class="px-5 py-3.5">เดือน / ปี</th>
+                                        <th class="px-5 py-3.5 text-right text-sky-700">ค่าน้ำ</th>
+                                        <th class="px-5 py-3.5 text-right text-amber-700">ค่าไฟ</th>
+                                        <th class="px-5 py-3.5 text-right text-indigo-700">ค่าเน็ต</th>
+                                        <th class="px-5 py-3.5 text-right text-emerald-700">ค่าทรศ</th>
+                                        <th class="px-5 py-3.5 text-right text-purple-700">อื่นๆ</th>
+                                        <th class="px-5 py-3.5 text-right font-bold text-slate-900">รวมสุทธิ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="comparison-table-body" class="divide-y divide-slate-100">
+                                    <!-- Rendered by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VIEW: BILL LIST (Category or Subcategory) -->
+                <div id="view-bills" class="hidden space-y-5 fade-in">
+                    <!-- Filter Bar -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
+                        <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl w-fit">
+                        <div class="text-sm text-slate-600 flex items-center gap-3 flex-wrap">
+                            <span>ยอดรวมในมุมมองนี้: <span id="view-total-amount" class="font-bold text-indigo-600 ml-1">฿0.00</span></span>
+                            <button id="btn-add-other-item" onclick="openAddOtherModal()" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-xs">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                เพิ่มรายการอื่นๆ
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Bills Grid -->
+                    <div id="bills-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Rendered by JS -->
+                    </div>
+                </div>
+
+    <!-- Add Custom "Others" Item Modal -->
+    <div id="add-other-modal" class="hidden fixed inset-0 z-[80] flex items-center justify-center p-4">
+        <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs" onclick="closeAddOtherModal()"></div>
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-100 w-full max-w-md relative z-10 overflow-hidden fade-in">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-purple-50/70">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center">
+                        <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-lg leading-tight">เพิ่มรายการอื่นๆ</h3>
+                        <p class="text-xs text-slate-500">เช่น ค่าส่วนกลาง, ค่าขยะ, ค่าจอดรถ</p>
+                    </div>
+                </div>
+                <button onclick="closeAddOtherModal()" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-200/50 rounded-xl transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="add-other-form" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">ชื่อรายการ</label>
+                    <input type="text" id="new-other-name" required placeholder="เช่น ค่าส่วนกลางคอนโด" class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all">
+                </div>
+                <div class="flex items-center gap-3 pt-2">
+                    <button type="button" onclick="closeAddOtherModal()" class="flex-1 py-3 px-4 rounded-xl border border-slate-200 text-slate-600 font-medium hover:bg-slate-50 transition-colors">ยกเลิก</button>
+                    <button type="submit" class="flex-1 py-3 px-4 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold shadow-lg shadow-purple-200 transition-all flex items-center justify-center gap-2">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        เพิ่มรายการ
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Bill Modal -->
+    <div id="edit-modal" class="hidden fixed inset-0 z-[80] flex items-center justify-center p-4">
+        <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs" onclick="closeEditModal()"></div>
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-100 w-full max-w-md relative z-10 overflow-hidden fade-in">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <div class="flex items-center gap-3">
+                    <div id="modal-icon-box" class="w-10 h-10 rounded-xl flex items-center justify-center">
+                        <i id="modal-icon" data-lucide="droplets" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 id="modal-title" class="font-bold text-slate-900 text-lg leading-tight">บ้านเก่า</h3>
+                        <p id="modal-subtitle" class="text-xs text-slate-500">ค่าน้ำ • ธันวาคม 2569</p>
+                    </div>
+                </div>
+                <button onclick="closeEditModal()" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-200/50 rounded-xl transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="edit-bill-form" class="p-6 space-y-4">
+                <input type="hidden" id="edit-cat-id">
+                <input type="hidden" id="edit-sub-id">
+
+                <!-- Amount -->
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">จำนวนเงิน (บาท)</label>
+                    <div class="relative">
+                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-medium">฿</span>
+                        <input type="number" step="0.01" min="0" id="edit-amount" placeholder="0.00" class="w-full pl-9 pr-4 py-3 rounded-xl border border-slate-200 text-lg font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all">
+                    </div>
+                </div>
+
+                <!-- Fixed Amount Lock Option (Only for Internet & Phone) -->
+                <div id="lock-option-container" class="hidden bg-indigo-50/70 border border-indigo-100 rounded-xl p-3.5 flex items-center justify-between gap-3">
+                    <div class="flex items-start gap-2.5">
+                        <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 mt-0.5">
+                            <i data-lucide="lock" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <label for="edit-lock-checkbox" class="text-sm font-semibold text-indigo-900 cursor-pointer block">ล็อกยอดประจำสำหรับเดือนต่อๆ ไป</label>
+                            <p class="text-[11px] text-indigo-600/80">ระบบจะดึงยอดนี้มาใส่อัตโนมัติในเดือนใหม่ (ไม่กระทบเดือนที่จ่ายแล้ว)</p>
+                        </div>
+                    </div>
+                    <input type="checkbox" id="edit-lock-checkbox" class="w-5 h-5 accent-indigo-600 rounded cursor-pointer shrink-0">
+                </div>
+
+                <!-- Status Toggle -->
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">สถานะการชำระเงิน</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="edit-status" value="unpaid" class="peer sr-only" checked>
+                            <div class="p-3 rounded-xl border-2 border-slate-200 text-center text-sm font-medium text-slate-600 peer-checked:border-amber-500 peer-checked:bg-amber-50 peer-checked:text-amber-700 transition-all flex items-center justify-center gap-2">
+                                <i data-lucide="clock" class="w-4 h-4"></i>
+                                ยังไม่จ่าย
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="edit-status" value="paid" class="peer sr-only">
+                            <div class="p-3 rounded-xl border-2 border-slate-200 text-center text-sm font-medium text-slate-600 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:text-emerald-700 transition-all flex items-center justify-center gap-2">
+                                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                จ่ายแล้ว
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Dates -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">วันครบกำหนดชำระ</label>
+                        <input type="date" id="edit-due-date" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">วันที่จ่ายจริง</label>
+                        <input type="date" id="edit-paid-date" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                    </div>
+                </div>
+
+                <!-- Note -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">หมายเหตุ (เช่น เลขมิเตอร์, ช่องทางที่จ่าย)</label>
+                    <textarea id="edit-note" rows="2" placeholder="ระบุรายละเอียดเพิ่มเติม..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 resize-none"></textarea>
+                </div>
+
+                <!-- Actions -->
+                <div class="flex items-center gap-3 pt-2">
+                    <button type="button" onclick="closeEditModal()" class="flex-1 py-3 px-4 rounded-xl border border-slate-200 text-slate-600 font-medium hover:bg-slate-50 transition-colors">ยกเลิก</button>
+                    <button type="submit" id="btn-save-bill" class="flex-1 py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-lg shadow-indigo-200 transition-all flex items-center justify-center gap-2">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        บันทึกข้อมูล
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Application Logic & Firebase Integration -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        // 1. CONFIGURATION & CATEGORIES
+        // ==========================================
+        const CATEGORIES = [
+            {
+                id: 'water',
+                name: 'ค่าน้ำ',
+                icon: 'droplets',
+                color: 'sky',
+                bgLight: 'bg-sky-50',
+                textDark: 'text-sky-700',
+                borderCol: 'border-sky-200',
+                chartColor: '#0ea5e9',
+                items: [
+                    { id: 'old_house', name: 'บ้านเก่า' },
+                    { id: 'new_house', name: 'บ้านใหม่' },
+                    { id: 'condo_chon', name: 'คอนโดชล' }
+                ]
+            },
+            {
+                id: 'electric',
+                name: 'ค่าไฟ',
+                icon: 'zap',
+                color: 'amber',
+                bgLight: 'bg-amber-50',
+                textDark: 'text-amber-700',
+                borderCol: 'border-amber-200',
+                chartColor: '#f59e0b',
+                items: [
+                    { id: 'old_house', name: 'บ้านเก่า' },
+                    { id: 'new_house', name: 'บ้านใหม่' },
+                    { id: 'condo_chon', name: 'คอนโดชล' },
+                    { id: 'condo_jomtien', name: 'คอนโดจอมเทียน' }
+                ]
+            },
+            {
+                id: 'internet',
+                name: 'ค่าเน็ต',
+                icon: 'wifi',
+                color: 'indigo',
+                bgLight: 'bg-indigo-50',
+                textDark: 'text-indigo-700',
+                borderCol: 'border-indigo-200',
+                chartColor: '#6366f1',
+                items: [
+                    { id: 'old_house', name: 'บ้านเก่า' },
+                    { id: 'new_house', name: 'บ้านใหม่' },
+                    { id: 'condo_chon', name: 'คอนโดชล' },
+                    { id: 'bangkok', name: 'กรุงเทพ' }
+                ]
+            },
+            {
+                id: 'phone',
+                name: 'ค่าทรศ',
+                icon: 'smartphone',
+                color: 'emerald',
+                bgLight: 'bg-emerald-50',
+                textDark: 'text-emerald-700',
+                borderCol: 'border-emerald-200',
+                chartColor: '#10b981',
+                items: [
+                    { id: 'amy', name: 'เอมี่' },
+                    { id: 'cherry', name: 'เฌอรี่' },
+                    { id: 'mom', name: 'แม่' }
+                ]
+            },
+            {
+                id: 'other',
+                name: 'อื่นๆ',
+                icon: 'more-horizontal',
+                color: 'purple',
+                bgLight: 'bg-purple-50',
+                textDark: 'text-purple-700',
+                borderCol: 'border-purple-200',
+                chartColor: '#a855f7',
+                items: []
+            }
+        ];
+
+        const THAI_MONTHS = [
+            'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+            'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+        ];
+
+        // Global State
+        let currentUser = null;
+        let db = null;
+        let auth = null;
+        let appId = typeof __app_id !== 'undefined' ? __app_id : 'homepay-app';
+        let useFirestore = false;
+
+        // Current Selected Date
+        const now = new Date();
+        let selectedYear = now.getFullYear();
+        let selectedMonth = now.getMonth() + 1; // 1-12
+
+        // UI State
+        let activeView = 'dashboard'; // 'dashboard' | categoryId
+        let activeSubId = null; // null | subcategoryId
+        let statusFilter = 'all'; // 'all' | 'paid' | 'unpaid'
+        let openAccordions = { water: true, electric: true, internet: false, phone: false, other: true };
+        let monthlyChartInstance = null;
+
+        // Data Store: { "YYYY-MM": { "catId_subId": { amount, status, dueDate, paidDate, note } } }
+        let billsData = {};
+        // Fixed Locked Amounts: { "catId_subId": number }
+        let lockedAmounts = {};
+        let unsubscribeSnapshot = null;
+        let unsubscribeSettings = null;
+        let unsubscribeOtherItems = null;
+        const LOCKABLE_CATEGORIES = ['internet', 'phone', 'other'];
+
+        // ==========================================
+        // 2. INITIALIZATION & AUTH
+        // ==========================================
+        async function initApp() {
+            try {
+                if (typeof __firebase_config !== 'undefined') {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    db = getFirestore(app);
+                    auth = getAuth(app);
+                    useFirestore = true;
+
+                    onAuthStateChanged(auth, (user) => {
+                        if (user) {
+                            currentUser = user;
+                            onLoginSuccess(user);
+                        } else {
+                            document.getElementById('loading-overlay').classList.add('hidden');
+                            document.getElementById('login-view').classList.remove('hidden');
+                            document.getElementById('app-view').classList.add('hidden');
+                            lucide.createIcons();
+                        }
+                    });
+
+                    // Try auto sign-in if initial token exists
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    }
+                } else {
+                    // Fallback demo mode
+                    document.getElementById('loading-overlay').classList.add('hidden');
+                    document.getElementById('login-view').classList.remove('hidden');
+                    lucide.createIcons();
+                }
+            } catch (err) {
+                console.error("Init error:", err);
+                document.getElementById('loading-overlay').classList.add('hidden');
+                document.getElementById('login-view').classList.remove('hidden');
+                lucide.createIcons();
+            }
+        }
+
+        // Login Form Submit
+        document.getElementById('auth-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btn-login-submit');
+            const nameInput = document.getElementById('login-name-input').value.trim();
+            if (nameInput) {
+                sessionStorage.setItem('homepay_display_name', nameInput);
+            }
+            btn.disabled = true;
+            btn.innerHTML = `<div class="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> กำลังเข้าสู่ระบบ...`;
+
+            try {
+                if (useFirestore) {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                } else {
+                    onLoginSuccess({ uid: 'demo-user' });
+                }
+            } catch (error) {
+                showToast('เกิดข้อผิดพลาดในการเข้าสู่ระบบ กรุณาลองใหม่', 'error');
+                btn.disabled = false;
+                btn.innerHTML = `<i data-lucide="log-in" class="w-5 h-5"></i> เข้าสู่ระบบและเริ่มใช้งาน`;
+                lucide.createIcons();
+            }
+        });
+
+        function onLoginSuccess(user) {
+            currentUser = user;
+            const customName = sessionStorage.getItem('homepay_display_name') || 'ผู้ใช้งาน HomePay';
+            document.getElementById('user-display-name').textContent = customName;
+            document.getElementById('user-avatar').textContent = customName.charAt(0).toUpperCase();
+
+            document.getElementById('login-view').classList.add('hidden');
+            document.getElementById('app-view').classList.remove('hidden');
+            document.getElementById('loading-overlay').classList.add('hidden');
+
+            if (useFirestore) {
+                subscribeToBills(user.uid);
+            } else {
+                renderAll();
+            }
+            lucide.createIcons();
+        }
+
+        window.handleLogout = async function() {
+            if (unsubscribeSnapshot) unsubscribeSnapshot();
+            if (unsubscribeSettings) unsubscribeSettings();
+            if (unsubscribeOtherItems) unsubscribeOtherItems();
+            if (useFirestore && auth) {
+                await signOut(auth);
+            }
+            document.getElementById('app-view').classList.add('hidden');
+            document.getElementById('login-view').classList.remove('hidden');
+            showToast('ออกจากระบบเรียบร้อยแล้ว', 'info');
+        };
+
+        // ==========================================
+        // 3. FIRESTORE SYNC
+        // ==========================================
+        function subscribeToBills(userId) {
+            if (!db || !userId) return;
+            const colRef = collection(db, 'artifacts', appId, 'users', userId, 'homepay_months');
+            unsubscribeSnapshot = onSnapshot(colRef, (snapshot) => {
+                billsData = {};
+                snapshot.forEach((docSnap) => {
+                    billsData[docSnap.id] = docSnap.data();
+                });
+                renderAll();
+            }, (error) => {
+                console.error("Firestore read error:", error);
+                showToast('ไม่สามารถดึงข้อมูลจากคลาวด์ได้', 'error');
+            });
+
+            // Subscribe to fixed locked amounts settings
+            const settingsDocRef = doc(db, 'artifacts', appId, 'users', userId, 'homepay_settings', 'locked_amounts');
+            unsubscribeSettings = onSnapshot(settingsDocRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    lockedAmounts = docSnap.data() || {};
+                } else {
+                    lockedAmounts = {};
+                }
+                renderAll();
+            }, (error) => {
+                console.error("Firestore settings read error:", error);
+            });
+
+            // Subscribe to custom "Others" items
+            const otherDocRef = doc(db, 'artifacts', appId, 'users', userId, 'homepay_settings', 'other_items');
+            unsubscribeOtherItems = onSnapshot(otherDocRef, (docSnap) => {
+                const otherCat = CATEGORIES.find(c => c.id === 'other');
+                if (otherCat) {
+                    otherCat.items = docSnap.exists() ? (docSnap.data().items || []) : [];
+                }
+                renderAll();
+            }, (error) => {
+                console.error("Firestore other items read error:", error);
+            });
+        }
+
+        async function saveOtherItems() {
+            const otherCat = CATEGORIES.find(c => c.id === 'other');
+            if (!otherCat) return;
+            renderAll();
+            if (useFirestore && db && currentUser) {
+                try {
+                    const otherDocRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'homepay_settings', 'other_items');
+                    await setDoc(otherDocRef, { items: otherCat.items });
+                } catch (err) {
+                    console.error("Firestore save other items error:", err);
+                    showToast('บันทึกรายการอื่นๆ ไม่สำเร็จ กรุณาลองใหม่', 'error');
+                }
+            }
+        }
+
+        async function saveLockedAmounts() {
+            renderAll();
+            if (useFirestore && db && currentUser) {
+                try {
+                    const settingsDocRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'homepay_settings', 'locked_amounts');
+                    await setDoc(settingsDocRef, lockedAmounts);
+                } catch (err) {
+                    console.error("Firestore save locked amounts error:", err);
+                    showToast('บันทึกยอดล็อกไม่สำเร็จ กรุณาลองใหม่', 'error');
+                }
+            }
+        }
+
+        async function saveMonthData(monthKey, dataObj) {
+            billsData[monthKey] = dataObj;
+            renderAll();
+            if (useFirestore && db && currentUser) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'homepay_months', monthKey);
+                    await setDoc(docRef, dataObj, { merge: true });
+                } catch (err) {
+                    console.error("Firestore save error:", err);
+                    showToast('บันทึกข้อมูลไม่สำเร็จ กรุณาลองใหม่', 'error');
+                }
+            }
+        }
+
+        // ==========================================
+        // 4. HELPER FUNCTIONS
+        // ==========================================
+        function getMonthKey(year = selectedYear, month = selectedMonth) {
+            return `${year}-${String(month).padStart(2, '0')}`;
+        }
+
+        function formatThaiMonth(year, month) {
+            return `${THAI_MONTHS[month - 1]} ${year + 543}`;
+        }
+
+        function formatCurrency(num) {
+            const val = parseFloat(num) || 0;
+            return '฿' + val.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function getBillEntry(monthKey, catId, subId) {
+            const key = `${catId}_${subId}`;
+            const monthObj = billsData[monthKey] || {};
+            if (monthObj[key]) {
+                return { ...monthObj[key], isAutoLocked: false };
+            }
+            const lockedVal = LOCKABLE_CATEGORIES.includes(catId) ? (parseFloat(lockedAmounts[key]) || 0) : 0;
+            return {
+                amount: lockedVal,
+                status: 'unpaid',
+                dueDate: '',
+                paidDate: '',
+                note: '',
+                isAutoLocked: lockedVal > 0
+            };
+        }
+
+        function getLockedAmount(catId, subId) {
+            if (!LOCKABLE_CATEGORIES.includes(catId)) return 0;
+            return parseFloat(lockedAmounts[`${catId}_${subId}`]) || 0;
+        }
+
+        function getPrevMonth(year, month) {
+            if (month === 1) return { year: year - 1, month: 12 };
+            return { year, month: month - 1 };
+        }
+
+        function getRecentMonths(count = 6) {
+            const list = [];
+            let y = selectedYear;
+            let m = selectedMonth;
+            for (let i = 0; i < count; i++) {
+                list.unshift({ year: y, month: m, key: getMonthKey(y, m) });
+                const prev = getPrevMonth(y, m);
+                y = prev.year;
+                m = prev.month;
+            }
+            return list;
+        }
+
+        // ==========================================
+        // 5. NAVIGATION & UI CONTROLS
+        // ==========================================
+        window.changeMonth = function(delta) {
+            selectedMonth += delta;
+            if (selectedMonth > 12) {
+                selectedMonth = 1;
+                selectedYear++;
+            } else if (selectedMonth < 1) {
+                selectedMonth = 12;
+                selectedYear--;
+            }
+            renderAll();
+        };
+
+        window.selectView = function(viewId, subId = null) {
+            activeView = viewId;
+            activeSubId = subId;
+            closeMobileSidebar();
+            renderAll();
+        };
+
+        window.toggleAccordion = function(catId) {
+            openAccordions[catId] = !openAccordions[catId];
+            renderSidebar();
+        };
+
+        window.setStatusFilter = function(filter) {
+            statusFilter = filter;
+            ['all', 'unpaid', 'paid'].forEach(f => {
+                const btn = document.getElementById(`filter-${f}`);
+                if (f === filter) {
+                    btn.className = "px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all bg-white text-slate-900 shadow-xs";
+                } else {
+                    btn.className = "px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-600 hover:text-slate-900";
+                }
+            });
+            renderBillView();
+        };
+
+        // Mobile Sidebar Controls
+        document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+            document.getElementById('sidebar').classList.remove('-translate-x-full');
+            document.getElementById('sidebar-backdrop').classList.remove('hidden');
+        });
+        document.getElementById('close-sidebar-btn').addEventListener('click', closeMobileSidebar);
+        document.getElementById('sidebar-backdrop').addEventListener('click', closeMobileSidebar);
+
+        function closeMobileSidebar() {
+            document.getElementById('sidebar').classList.add('-translate-x-full');
+            document.getElementById('sidebar-backdrop').classList.add('hidden');
+        }
+
+        // ==========================================
+        // 6. RENDERING
+        // ==========================================
+        function renderAll() {
+            const monthLabel = formatThaiMonth(selectedYear, selectedMonth);
+            document.getElementById('current-month-display').textContent = monthLabel;
+            document.getElementById('mobile-month-label').textContent = monthLabel;
+
+            renderSidebar();
+
+            if (activeView === 'dashboard') {
+                document.getElementById('view-dashboard').classList.remove('hidden');
+                document.getElementById('view-bills').classList.add('hidden');
+                document.getElementById('page-title').textContent = 'ภาพรวมประจำเดือน';
+                document.getElementById('page-subtitle').textContent = `สรุปยอดค่าน้ำ ค่าไฟ ค่าเน็ต และค่าโทรศัพท์ (${monthLabel})`;
+                renderDashboard();
+            } else {
+                document.getElementById('view-dashboard').classList.add('hidden');
+                document.getElementById('view-bills').classList.remove('hidden');
+                const cat = CATEGORIES.find(c => c.id === activeView);
+                if (activeSubId) {
+                    const sub = cat.items.find(i => i.id === activeSubId);
+                    document.getElementById('page-title').textContent = `${cat.name} - ${sub.name}`;
+                    document.getElementById('page-subtitle').textContent = `จัดการรายการบิลประจำเดือน ${monthLabel}`;
+                } else {
+                    document.getElementById('page-title').textContent = `หมวดหมู่: ${cat.name}`;
+                    document.getElementById('page-subtitle').textContent = `รายการทั้งหมด ${cat.items.length} รายการ (${monthLabel})`;
+                }
+                renderBillView();
+            }
+            lucide.createIcons();
+        }
+
+        function renderSidebar() {
+            const monthKey = getMonthKey();
+            const dashBtn = document.getElementById('nav-dashboard');
+            if (activeView === 'dashboard') {
+                dashBtn.className = "nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors bg-indigo-50 text-indigo-700";
+            } else {
+                dashBtn.className = "nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900";
+            }
+
+            const container = document.getElementById('sidebar-categories');
+            container.innerHTML = CATEGORIES.map(cat => {
+                // Count unpaid in this category
+                const unpaidCount = cat.items.filter(sub => getBillEntry(monthKey, cat.id, sub.id).status !== 'paid').length;
+                const isOpen = openAccordions[cat.id];
+                const isCatActive = activeView === cat.id && !activeSubId;
+
+                const subHtml = isOpen ? `
+                    <div class="mt-1 ml-4 pl-3 border-l-2 border-slate-100 space-y-0.5">
+                        ${cat.items.map(sub => {
+                            const entry = getBillEntry(monthKey, cat.id, sub.id);
+                            const isSubActive = activeView === cat.id && activeSubId === sub.id;
+                            const statusDot = entry.status === 'paid'
+                                ? '<span class="w-2 h-2 rounded-full bg-emerald-500"></span>'
+                                : '<span class="w-2 h-2 rounded-full bg-amber-400"></span>';
+                            return `
+                                <button onclick="selectView('${cat.id}', '${sub.id}')" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${isSubActive ? 'bg-indigo-50 text-indigo-700 font-medium' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}">
+                                    <span class="flex items-center gap-1.5 truncate">
+                                        <span>${sub.name}</span>
+                                        ${getLockedAmount(cat.id, sub.id) > 0 ? `<i data-lucide="lock" class="w-3 h-3 text-indigo-400 shrink-0" title="ล็อกยอดประจำ ฿${getLockedAmount(cat.id, sub.id).toLocaleString()}"></i>` : ''}
+                                    </span>
+                                    <div class="flex items-center gap-2 shrink-0">
+                                        ${entry.amount > 0 ? `<span class="text-[11px] text-slate-400">${Number(entry.amount).toLocaleString()}</span>` : ''}
+                                        ${statusDot}
+                                    </div>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+                ` : '';
+
+                return `
+                    <div>
+                        <div class="flex items-center rounded-xl transition-colors ${isCatActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-700 hover:bg-slate-50'}">
+                            <button onclick="selectView('${cat.id}')" class="flex-1 flex items-center justify-between px-3 py-2.5 text-sm font-medium text-left">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-7 h-7 rounded-lg ${cat.bgLight} ${cat.textDark} flex items-center justify-center">
+                                        <i data-lucide="${cat.icon}" class="w-4 h-4"></i>
+                                    </div>
+                                    <span>${cat.name}</span>
+                                </div>
+                                ${unpaidCount > 0 ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-600">${unpaidCount}</span>` : `<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">ครบ</span>`}
+                            </button>
+                            <button onclick="toggleAccordion('${cat.id}')" class="p-2.5 text-slate-400 hover:text-slate-700">
+                                <i data-lucide="chevron-down" class="w-4 h-4 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}"></i>
+                            </button>
+                        </div>
+                        ${subHtml}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderDashboard() {
+            const monthKey = getMonthKey();
+            let totalAmount = 0;
+            let paidAmount = 0;
+            let paidCount = 0;
+            let totalItems = 0;
+            const pendingList = [];
+            const catTotals = {};
+
+            CATEGORIES.forEach(cat => {
+                catTotals[cat.id] = { total: 0, paid: 0, unpaidCount: 0, itemsCount: cat.items.length };
+                cat.items.forEach(sub => {
+                    totalItems++;
+                    const entry = getBillEntry(monthKey, cat.id, sub.id);
+                    const amt = parseFloat(entry.amount) || 0;
+                    totalAmount += amt;
+                    catTotals[cat.id].total += amt;
+
+                    if (entry.status === 'paid') {
+                        paidAmount += amt;
+                        paidCount++;
+                        catTotals[cat.id].paid += amt;
+                    } else {
+                        catTotals[cat.id].unpaidCount++;
+                        pendingList.push({ cat, sub, entry });
+                    }
+                });
+            });
+
+            const unpaidAmount = totalAmount - paidAmount;
+            const pendingCount = totalItems - paidCount;
+            const progressPct = totalItems > 0 ? Math.round((paidCount / totalItems) * 100) : 0;
+
+            // Update Cards
+            document.getElementById('stat-total').textContent = formatCurrency(totalAmount);
+            document.getElementById('stat-total-count').textContent = `ทั้งหมด ${totalItems} รายการ`;
+            document.getElementById('stat-paid').textContent = formatCurrency(paidAmount);
+            document.getElementById('stat-paid-count').textContent = `${paidCount} รายการ (${progressPct}%)`;
+            document.getElementById('stat-unpaid').textContent = formatCurrency(unpaidAmount);
+            document.getElementById('stat-pending-count').innerHTML = `${pendingCount} <span class="text-base font-medium text-slate-500">รายการ</span>`;
+            document.getElementById('progress-bar').style.width = `${progressPct}%`;
+            document.getElementById('pending-badge-header').textContent = pendingCount;
+
+            // Category Summary Cards
+            const catCardsContainer = document.getElementById('dashboard-category-cards');
+            catCardsContainer.innerHTML = CATEGORIES.map(cat => {
+                const info = catTotals[cat.id];
+                return `
+                    <div onclick="selectView('${cat.id}')" class="cursor-pointer bg-white rounded-2xl p-4 border border-slate-200/80 hover:border-indigo-300 hover:shadow-md transition-all">
+                        <div class="flex items-center justify-between mb-2">
+                            <div class="flex items-center gap-2">
+                                <div class="w-8 h-8 rounded-lg ${cat.bgLight} ${cat.textDark} flex items-center justify-center">
+                                    <i data-lucide="${cat.icon}" class="w-4 h-4"></i>
+                                </div>
+                                <span class="font-semibold text-slate-800 text-sm">${cat.name}</span>
+                            </div>
+                            ${info.unpaidCount > 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">เหลือ ${info.unpaidCount}</span>` : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">จ่ายครบ</span>`}
+                        </div>
+                        <p class="text-lg font-bold text-slate-900">${formatCurrency(info.total)}</p>
+                    </div>
+                `;
+            }).join('');
+
+            // Pending Checklist
+            const checklistEl = document.getElementById('pending-checklist');
+            if (pendingList.length === 0) {
+                checklistEl.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-center py-10 text-slate-400">
+                        <div class="w-14 h-14 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center mb-3">
+                            <i data-lucide="party-popper" class="w-7 h-7"></i>
+                        </div>
+                        <p class="font-semibold text-slate-700">ยอดเยี่ยม! จ่ายครบทุกรายการแล้ว</p>
+                        <p class="text-xs mt-1">ไม่มีบิลค้างชำระในเดือนนี้</p>
+                    </div>
+                `;
+            } else {
+                checklistEl.innerHTML = pendingList.map(({ cat, sub, entry }) => `
+                    <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-100 bg-slate-50/60 hover:bg-white hover:border-slate-200 transition-all">
+                        <div class="flex items-center gap-3 min-w-0 cursor-pointer" onclick="openEditModal('${cat.id}', '${sub.id}')">
+                            <div class="w-9 h-9 rounded-lg ${cat.bgLight} ${cat.textDark} flex items-center justify-center shrink-0">
+                                <i data-lucide="${cat.icon}" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-slate-800 truncate flex items-center gap-1.5">
+                                    <span>${cat.name} - ${sub.name}</span>
+                                    ${getLockedAmount(cat.id, sub.id) > 0 ? `<span class="inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600"><i data-lucide="lock" class="w-2.5 h-2.5"></i>ล็อก</span>` : ''}
+                                </p>
+                                <p class="text-xs text-slate-500">
+                                    ${entry.amount > 0 ? `<span class="font-medium text-slate-700">${formatCurrency(entry.amount)}</span>` : 'ยังไม่ระบุยอด'}
+                                    ${entry.dueDate ? ` • ครบกำหนด ${entry.dueDate}` : ''}
+                                </p>
+                            </div>
+                        </div>
+                        <button onclick="quickMarkPaid('${cat.id}', '${sub.id}')" class="shrink-0 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg transition-colors flex items-center gap-1 shadow-xs">
+                            <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                            จ่ายแล้ว
+                        </button>
+                    </div>
+                `).join('');
+            }
+
+            renderChartAndTable();
+        }
+
+        function renderChartAndTable() {
+            const months = getRecentMonths(6);
+            const labels = months.map(m => `${THAI_MONTHS[m.month - 1].slice(0, 3)} ${String(m.year + 543).slice(-2)}`);
+
+            const datasets = CATEGORIES.map(cat => {
+                const data = months.map(m => {
+                    let sum = 0;
+                    cat.items.forEach(sub => {
+                        sum += parseFloat(getBillEntry(m.key, cat.id, sub.id).amount) || 0;
+                    });
+                    return sum;
+                });
+                return {
+                    label: cat.name,
+                    data,
+                    backgroundColor: cat.chartColor,
+                    borderRadius: 6,
+                };
+            });
+
+            // Render Chart.js
+            const ctx = document.getElementById('monthlyChart').getContext('2d');
+            if (monthlyChartInstance) {
+                monthlyChartInstance.destroy();
+            }
+            monthlyChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: { labels, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { stacked: true, grid: { display: false } },
+                        y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            ticks: {
+                                callback: (v) => '฿' + v.toLocaleString()
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: { family: 'Prompt' } } },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => `${context.dataset.label}: ฿${Number(context.raw).toLocaleString('th-TH', { minimumFractionDigits: 2 })}`
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Render Table
+            const tbody = document.getElementById('comparison-table-body');
+            tbody.innerHTML = [...months].reverse().map(m => {
+                const isCurrent = m.key === getMonthKey();
+                let rowSum = 0;
+                const cells = CATEGORIES.map(cat => {
+                    let cSum = 0;
+                    cat.items.forEach(sub => {
+                        cSum += parseFloat(getBillEntry(m.key, cat.id, sub.id).amount) || 0;
+                    });
+                    rowSum += cSum;
+                    return `<td class="px-5 py-3.5 text-right tabular-nums text-slate-700">${formatCurrency(cSum)}</td>`;
+                }).join('');
+
+                return `
+                    <tr class="${isCurrent ? 'bg-indigo-50/50 font-medium' : 'hover:bg-slate-50'} transition-colors">
+                        <td class="px-5 py-3.5 whitespace-nowrap">
+                            ${formatThaiMonth(m.year, m.month)}
+                            ${isCurrent ? '<span class="ml-2 text-[10px] px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">เดือนปัจจุบัน</span>' : ''}
+                        </td>
+                        ${cells}
+                        <td class="px-5 py-3.5 text-right font-bold text-slate-900 tabular-nums">${formatCurrency(rowSum)}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderBillView() {
+            const monthKey = getMonthKey();
+            const cat = CATEGORIES.find(c => c.id === activeView);
+            if (!cat) return;
+
+            const addOtherBtn = document.getElementById('btn-add-other-item');
+            if (addOtherBtn) {
+                if (cat.id === 'other') {
+                    addOtherBtn.classList.remove('hidden');
+                } else {
+                    addOtherBtn.classList.add('hidden');
+                }
+            }
+
+            let itemsToShow = activeSubId ? cat.items.filter(i => i.id === activeSubId) : cat.items;
+            let viewSum = 0;
+
+            const filteredItems = itemsToShow.filter(sub => {
+                const entry = getBillEntry(monthKey, cat.id, sub.id);
+                if (statusFilter === 'paid') return entry.status === 'paid';
+                if (statusFilter === 'unpaid') return entry.status !== 'paid';
+                return true;
+            });
+
+            const container = document.getElementById('bills-container');
+            if (filteredItems.length === 0) {
+                container.innerHTML = cat.id === 'other' && cat.items.length === 0 ? `
+                    <div class="col-span-full bg-white rounded-2xl border border-dashed border-purple-200 p-10 text-center text-slate-500">
+                        <div class="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center mx-auto mb-3">
+                            <i data-lucide="plus-circle" class="w-6 h-6"></i>
+                        </div>
+                        <p class="font-semibold text-slate-800">ยังไม่มีรายการในหมวด "อื่นๆ"</p>
+                        <p class="text-xs text-slate-400 mt-1 mb-4">เพิ่มรายการค่าใช้จ่ายเพิ่มเติม เช่น ค่าส่วนกลาง ค่าขยะ หรือค่าจอดรถ</p>
+                        <button onclick="openAddOtherModal()" class="inline-flex items-center gap-1.5 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-xs">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            เพิ่มรายการอื่นๆ
+                        </button>
+                    </div>
+                ` : `
+                    <div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-slate-400">
+                        <i data-lucide="inbox" class="w-10 h-10 mx-auto mb-2 opacity-50"></i>
+                        <p class="font-medium text-slate-600">ไม่พบรายการตามตัวกรองที่เลือก</p>
+                    </div>
+                `;
+                document.getElementById('view-total-amount').textContent = formatCurrency(0);
+                return;
+            }
+
+            container.innerHTML = filteredItems.map(sub => {
+                const entry = getBillEntry(monthKey, cat.id, sub.id);
+                const amt = parseFloat(entry.amount) || 0;
+                viewSum += amt;
+                const isPaid = entry.status === 'paid';
+                const isLockable = LOCKABLE_CATEGORIES.includes(cat.id);
+                const lockedVal = getLockedAmount(cat.id, sub.id);
+
+                return `
+                    <div class="bg-white rounded-2xl border ${isPaid ? 'border-emerald-200/80' : 'border-slate-200/80'} shadow-xs hover:shadow-md transition-all p-5 flex flex-col justify-between gap-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="flex items-center gap-3">
+                                <div class="w-11 h-11 rounded-xl ${cat.bgLight} ${cat.textDark} flex items-center justify-center shrink-0">
+                                    <i data-lucide="${cat.icon}" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <h4 class="font-bold text-slate-900 text-lg leading-tight">${sub.name}</h4>
+                                        ${lockedVal > 0 ? `
+                                            <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
+                                                <i data-lucide="lock" class="w-3 h-3"></i>
+                                                ล็อกยอด: ${formatCurrency(lockedVal)}
+                                            </span>
+                                        ` : ''}
+                                    </div>
+                                    <p class="text-xs text-slate-500 mt-0.5">${cat.name} • ${formatThaiMonth(selectedYear, selectedMonth)}</p>
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1 shrink-0 ${isPaid ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                                <i data-lucide="${isPaid ? 'check-circle-2' : 'clock'}" class="w-3.5 h-3.5"></i>
+                                ${isPaid ? 'จ่ายแล้ว' : 'ยังไม่จ่าย'}
+                            </span>
+                        </div>
+
+                        <div class="bg-slate-50 rounded-xl p-4 flex items-baseline justify-between">
+                            <div>
+                                <span class="text-xs text-slate-500 font-medium block">จำนวนเงิน</span>
+                                ${entry.isAutoLocked ? `<span class="text-[10px] text-indigo-600">ดึงจากยอดล็อกประจำอัตโนมัติ</span>` : ''}
+                            </div>
+                            <span class="text-2xl font-bold ${isPaid ? 'text-emerald-700' : 'text-slate-900'} tabular-nums">${formatCurrency(amt)}</span>
+                        </div>
+
+                        <div class="space-y-1.5 text-xs text-slate-600">
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-400">ครบกำหนดชำระ:</span>
+                                <span class="font-medium">${entry.dueDate || '-'}</span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-400">วันที่จ่ายจริง:</span>
+                                <span class="font-medium">${entry.paidDate || '-'}</span>
+                            </div>
+                            ${entry.note ? `
+                                <div class="pt-1.5 border-t border-slate-100 text-slate-500 italic">
+                                    "${entry.note}"
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <div class="flex items-center gap-2 pt-1">
+                            <button onclick="openEditModal('${cat.id}', '${sub.id}')" class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5">
+                                <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                ${isLockable ? 'แก้ไข / ล็อกยอด' : 'แก้ไข / กรอกยอด'}
+                            </button>
+                            ${!isPaid ? `
+                                <button onclick="quickMarkPaid('${cat.id}', '${sub.id}')" class="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 shadow-xs">
+                                    <i data-lucide="check" class="w-4 h-4"></i>
+                                    จ่ายแล้ว
+                                </button>
+                            ` : ''}
+                            ${cat.id === 'other' ? `
+                                <button onclick="deleteOtherItem('${sub.id}')" title="ลบรายการนี้" class="p-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('view-total-amount').textContent = formatCurrency(viewSum);
+        }
+
+        // ==========================================
+        // 7. MODAL & ACTIONS
+        // ==========================================
+        window.openAddOtherModal = function() {
+            document.getElementById('new-other-name').value = '';
+            document.getElementById('add-other-modal').classList.remove('hidden');
+            lucide.createIcons();
+            setTimeout(() => document.getElementById('new-other-name').focus(), 100);
+        };
+
+        window.closeAddOtherModal = function() {
+            document.getElementById('add-other-modal').classList.add('hidden');
+        };
+
+        document.getElementById('add-other-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const nameInput = document.getElementById('new-other-name');
+            const name = nameInput.value.trim();
+            if (!name) return;
+
+            const otherCat = CATEGORIES.find(c => c.id === 'other');
+            if (!otherCat) return;
+
+            const newId = 'item_' + Date.now();
+            otherCat.items.push({ id: newId, name });
+            closeAddOtherModal();
+            await saveOtherItems();
+            showToast(`เพิ่มรายการ "${name}" เรียบร้อยแล้ว`, 'success');
+        });
+
+        window.deleteOtherItem = async function(subId) {
+            const otherCat = CATEGORIES.find(c => c.id === 'other');
+            if (!otherCat) return;
+            const target = otherCat.items.find(i => i.id === subId);
+            if (!target) return;
+
+            otherCat.items = otherCat.items.filter(i => i.id !== subId);
+            if (activeView === 'other' && activeSubId === subId) {
+                activeSubId = null;
+            }
+            if (lockedAmounts[`other_${subId}`]) {
+                delete lockedAmounts[`other_${subId}`];
+                await saveLockedAmounts();
+            }
+            await saveOtherItems();
+            showToast(`ลบรายการ "${target.name}" แล้ว`, 'info');
+        };
+
+        window.openEditModal = function(catId, subId) {
+            const cat = CATEGORIES.find(c => c.id === catId);
+            const sub = cat.items.find(i => i.id === subId);
+            const monthKey = getMonthKey();
+            const entry = getBillEntry(monthKey, catId, subId);
+
+            document.getElementById('edit-cat-id').value = catId;
+            document.getElementById('edit-sub-id').value = subId;
+            document.getElementById('modal-title').textContent = sub.name;
+            document.getElementById('modal-subtitle').textContent = `${cat.name} • ${formatThaiMonth(selectedYear, selectedMonth)}`;
+
+            const iconBox = document.getElementById('modal-icon-box');
+            iconBox.className = `w-10 h-10 rounded-xl flex items-center justify-center ${cat.bgLight} ${cat.textDark}`;
+            document.getElementById('modal-icon').setAttribute('data-lucide', cat.icon);
+
+            document.getElementById('edit-amount').value = entry.amount > 0 ? entry.amount : '';
+            document.querySelector(`input[name="edit-status"][value="${entry.status === 'paid' ? 'paid' : 'unpaid'}"]`).checked = true;
+            document.getElementById('edit-due-date').value = entry.dueDate || '';
+            document.getElementById('edit-paid-date').value = entry.paidDate || '';
+            document.getElementById('edit-note').value = entry.note || '';
+
+            // Show/hide fixed lock option for Internet & Phone
+            const lockContainer = document.getElementById('lock-option-container');
+            const lockCheckbox = document.getElementById('edit-lock-checkbox');
+            if (LOCKABLE_CATEGORIES.includes(catId)) {
+                lockContainer.classList.remove('hidden');
+                lockCheckbox.checked = getLockedAmount(catId, subId) > 0;
+            } else {
+                lockContainer.classList.add('hidden');
+                lockCheckbox.checked = false;
+            }
+
+            document.getElementById('edit-modal').classList.remove('hidden');
+            lucide.createIcons();
+            setTimeout(() => document.getElementById('edit-amount').focus(), 100);
+        };
+
+        window.closeEditModal = function() {
+            document.getElementById('edit-modal').classList.add('hidden');
+        };
+
+        document.getElementById('edit-bill-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const catId = document.getElementById('edit-cat-id').value;
+            const subId = document.getElementById('edit-sub-id').value;
+            const amount = parseFloat(document.getElementById('edit-amount').value) || 0;
+            const status = document.querySelector('input[name="edit-status"]:checked').value;
+            const dueDate = document.getElementById('edit-due-date').value;
+            let paidDate = document.getElementById('edit-paid-date').value;
+            const note = document.getElementById('edit-note').value.trim();
+
+            if (status === 'paid' && !paidDate) {
+                paidDate = new Date().toISOString().split('T')[0];
+            }
+
+            const monthKey = getMonthKey();
+            const updatedMonth = { ...(billsData[monthKey] || {}) };
+            updatedMonth[`${catId}_${subId}`] = { amount, status, dueDate, paidDate, note };
+
+            // Update locked amount if Internet or Phone
+            if (LOCKABLE_CATEGORIES.includes(catId)) {
+                const isLocked = document.getElementById('edit-lock-checkbox').checked;
+                const lockKey = `${catId}_${subId}`;
+                if (isLocked && amount > 0) {
+                    lockedAmounts[lockKey] = amount;
+                    await saveLockedAmounts();
+                } else if (!isLocked && lockedAmounts[lockKey]) {
+                    delete lockedAmounts[lockKey];
+                    await saveLockedAmounts();
+                }
+            }
+
+            closeEditModal();
+            await saveMonthData(monthKey, updatedMonth);
+            showToast('บันทึกข้อมูลบิลเรียบร้อยแล้ว', 'success');
+        });
+
+        window.quickMarkPaid = async function(catId, subId) {
+            const monthKey = getMonthKey();
+            const currentEntry = getBillEntry(monthKey, catId, subId);
+            const today = new Date().toISOString().split('T')[0];
+
+            const updatedMonth = { ...(billsData[monthKey] || {}) };
+            updatedMonth[`${catId}_${subId}`] = {
+                ...currentEntry,
+                status: 'paid',
+                paidDate: currentEntry.paidDate || today
+            };
+
+            await saveMonthData(monthKey, updatedMonth);
+            const cat = CATEGORIES.find(c => c.id === catId);
+            const sub = cat.items.find(i => i.id === subId);
+            showToast(`ทำเครื่องหมายจ่ายแล้ว: ${cat.name} - ${sub.name}`, 'success');
+        };
+
+        window.copyFromPrevMonth = async function() {
+            const prev = getPrevMonth(selectedYear, selectedMonth);
+            const prevKey = getMonthKey(prev.year, prev.month);
+            const prevData = billsData[prevKey];
+
+            if (!prevData || Object.keys(prevData).length === 0) {
+                showToast(`ไม่พบข้อมูลในเดือน ${formatThaiMonth(prev.year, prev.month)}`, 'info');
+                return;
+            }
+
+            const currentKey = getMonthKey();
+            const newMonthData = { ...(billsData[currentKey] || {}) };
+            let copiedCount = 0;
+
+            Object.keys(prevData).forEach(k => {
+                if (!newMonthData[k] || newMonthData[k].amount === 0) {
+                    newMonthData[k] = {
+                        amount: prevData[k].amount || 0,
+                        status: 'unpaid',
+                        dueDate: '',
+                        paidDate: '',
+                        note: prevData[k].note || ''
+                    };
+                    copiedCount++;
+                }
+            });
+
+            if (copiedCount === 0) {
+                showToast('เดือนนี้มีข้อมูลครบอยู่แล้ว', 'info');
+                return;
+            }
+
+            await saveMonthData(currentKey, newMonthData);
+            showToast(`คัดลอก ${copiedCount} รายการจากเดือนก่อนหน้าแล้ว (ตั้งเป็นยังไม่จ่าย)`, 'success');
+        };
+
+        window.exportToCSV = function() {
+            const monthKey = getMonthKey();
+            const monthLabel = formatThaiMonth(selectedYear, selectedMonth);
+            let csv = '\uFEFF'; // UTF-8 BOM for Thai in Excel
+            csv += 'เดือน,หมวดหมู่,รายการย่อย,จำนวนเงิน (บาท),สถานะ,วันครบกำหนด,วันที่จ่ายจริง,หมายเหตุ\n';
+
+            CATEGORIES.forEach(cat => {
+                cat.items.forEach(sub => {
+                    const entry = getBillEntry(monthKey, cat.id, sub.id);
+                    const statusText = entry.status === 'paid' ? 'จ่ายแล้ว' : 'ยังไม่จ่าย';
+                    const safeNote = (entry.note || '').replace(/"/g, '""');
+                    csv += `"${monthLabel}","${cat.name}","${sub.name}",${entry.amount || 0},"${statusText}","${entry.dueDate || ''}","${entry.paidDate || ''}","${safeNote}"\n`;
+                });
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `HomePay_${monthKey}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast(`ดาวน์โหลดไฟล์ HomePay_${monthKey}.csv สำเร็จ`, 'success');
+        };
+
+        // Toast Helper
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            const icons = {
+                success: 'check-circle-2',
+                error: 'alert-circle',
+                info: 'info'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl shadow-lg ${colors[type]} toast-enter text-sm font-medium`;
+            toast.innerHTML = `<i data-lucide="${icons[type]}" class="w-5 h-5 shrink-0"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(100%)';
+                toast.style.transition = 'all 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // Start App
+        initApp();
+    </script>
+</body>
+</html>
